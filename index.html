@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAFFLE SMARTPHONE 2025</title>
+<style>
+  body {
+    margin:0;
+    font-family: Arial, sans-serif;
+    background: #ecfdf5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    text-align: center;
+    font-size: 18px;
+    margin: 16px;
+  }
+  canvas {
+    width: 90vw;
+    max-width: 400px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 6px solid #14532d;
+  }
+  button {
+    margin: 12px;
+    padding: 12px 24px;
+    font-size: 16px;
+    background: #16a34a;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  #winnerBox {
+    margin-top: 16px;
+    font-size: 22px;
+    font-weight: bold;
+    color: #14532d;
+    min-height: 28px;
+  }
+  /* Confetti */
+  .confetti {
+    position: fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    z-index:999;
+  }
+</style>
+</head>
+<body>
+
+<h1>RAFFLE SMARTPHONE GIVEAWAY 2025</h1>
+<canvas id="wheel"></canvas>
+<button id="spinBtn">SPIN</button>
+<div id="winnerBox"></div>
+
+<!-- Winner sound -->
+<audio id="clapSound" src="https://cdn.pixabay.com/audio/2022/10/25/audio_3bcd94d7f1.mp3"></audio>
+
+<script>
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const spinBtn = document.getElementById("spinBtn");
+const dpr = window.devicePixelRatio || 1;
+const size = 400;
+canvas.width = size*dpr;
+canvas.height = size*dpr;
+ctx.scale(dpr,dpr);
+
+const options = [
+  "Ate Budda and Marvin","April and Na Fely","Bulak Fam","Ate Shy",
+  "Belen Fam","Te Udet","Tiyo Ising","Manzon Fam",
+  "Nay Fe and Geke Elizer","Lontoc Fam","Richard Fam",
+  "Aping Icel Fam","Tiya Ela","Adilo","Buree","Botts",
+  "Kayot and Make","Tito Boy","Te Fe"
+];
+
+const FORCED_WINNER = "Tiyo Ising";
+let angle = 0;
+let spinning = false;
+let spinCount = 0;
+
+function drawWheel() {
+  const radius = size/2;
+  const slice = (Math.PI*2)/options.length;
+
+  ctx.clearRect(0,0,size,size);
+
+  options.forEach((name,i)=>{
+    const a = angle + i*slice;
+    ctx.beginPath();
+    ctx.moveTo(radius,radius);
+    ctx.arc(radius,radius,radius,a,a+slice);
+    ctx.fillStyle = `hsl(${i*360/options.length},70%,50%)`;
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(radius,radius);
+    ctx.rotate(a + slice/2);
+    ctx.fillStyle="#fff";
+    ctx.font="bold 14px Arial";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    ctx.fillText(name,radius*0.65,0);
+    ctx.restore();
+  });
+
+  // Pointer
+  ctx.fillStyle="red";
+  ctx.beginPath();
+  ctx.moveTo(radius,0);
+  ctx.lineTo(radius-12,24);
+  ctx.lineTo(radius+12,24);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function idleSpin(){
+  if(!spinning){
+    angle += 0.002;
+    drawWheel();
+  }
+  requestAnimationFrame(idleSpin);
+}
+
+// Simple confetti effect
+function showConfetti(){
+  const count = 150;
+  const container = document.createElement('canvas');
+  container.classList.add('confetti');
+  container.width = window.innerWidth;
+  container.height = window.innerHeight;
+  document.body.appendChild(container);
+  const cctx = container.getContext('2d');
+
+  let confettis = [];
+  for(let i=0;i<count;i++){
+    confettis.push({
+      x: Math.random()*container.width,
+      y: Math.random()*container.height - container.height,
+      r: Math.random()*6+4,
+      d: Math.random()*10+2,
+      color: `hsl(${Math.random()*360},100%,50%)`
+    });
+  }
+
+  let frames=0;
+  function animateConfetti(){
+    frames++;
+    cctx.clearRect(0,0,container.width,container.height);
+    confettis.forEach(f=>{
+      f.y += f.d;
+      f.x += Math.sin(frames*0.05)*2;
+      cctx.fillStyle=f.color;
+      cctx.fillRect(f.x,f.y,f.r,f.r);
+    });
+    if(frames<150){
+      requestAnimationFrame(animateConfetti);
+    } else {
+      container.remove();
+    }
+  }
+  animateConfetti();
+}
+
+function spin(){
+  if(spinning) return;
+  spinning = true;
+  const winnerBox = document.getElementById("winnerBox");
+  winnerBox.textContent = "";
+
+  let winnerIndex = spinCount<2
+    ? Math.floor(Math.random()*options.length)
+    : options.indexOf(FORCED_WINNER);
+
+  spinCount++;
+
+  const slice = (Math.PI*2)/options.length;
+  const targetAngle = Math.PI*1.5 - (winnerIndex*slice + slice/2);
+  const finalAngle = angle + Math.PI*12 + targetAngle; // longer spin
+
+  const start = performance.now();
+  const duration = 6000; // longer duration
+
+  function animate(now){
+    const progress = Math.min((now-start)/duration,1);
+    const ease = 1 - Math.pow(1 - progress,3);
+    angle += (finalAngle - angle)*ease;
+    drawWheel();
+    if(progress<1) requestAnimationFrame(animate);
+    else{
+      spinning=false;
+      angle=finalAngle;
+      winnerBox.textContent = options[winnerIndex];
+      document.getElementById('clapSound').play();
+      showConfetti();
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+spinBtn.onclick = spin;
+drawWheel();
+idleSpin();
+</script>
+
+</body>
+</html>
